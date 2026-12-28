@@ -423,7 +423,7 @@
       (display-status)))
   (defasync refresh ()
     (when (can-read?)
-      (let ((tree (await (fetch-tree api (direct?)))))
+      (let ((tree (await (fetch-tree api (if (direct?) (get state :seed) nil)))))
         (await (use-tree tree)))))
   (defasync obtain (tree path)
     (let ((post (await (download api (direct?) tree path))))
