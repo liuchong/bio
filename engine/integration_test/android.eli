@@ -191,7 +191,7 @@
           (await (js-call page :click "#library"))
           (js-call assert :equal (get state :downloads) 1)
           (await (check-sync page))
-          (await (js-call page :click "#posts button:first-child:has-text('已下载的文章')"))
+          (await (js-call page :click "#posts button:has-text('本机已修改')"))
           (await (js-call (js-call (js-call page :frameLocator "#preview iframe") :getByText "离线修改") :waitFor))
           (await (js-call page :click "#compare"))
           (await (js-call page :waitForSelector "#changes:has-text('离线正文'):has-text('离线修改')"))
