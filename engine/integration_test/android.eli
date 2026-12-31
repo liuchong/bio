@@ -3,7 +3,7 @@
   (import "node:child_process" execFileSync)
   (import "node:path" :as Path)
   (import "node:url" pathToFileURL)
-  (defconst host "http://127.0.0.1:45863")
+  (defconst host "https://appassets.androidplatform.net")
   (defconst load (js* "u => import(u)"))
   (defconst state (js-object :unexpected (js-array)))
   (defun unpack (file)
@@ -37,6 +37,90 @@
       (js-call assert :equal (get state :refreshes) 3)
       (js-call assert :equal (get state :downloads) 2)
       (js-call assert :equal (await (js-call page :inputValue "#body")) "离线修改")))
+  (defasync check-bridge (page)
+    (await (js-call page :evaluate (js* "() => {
+      const channel = new MessageChannel();
+      const native = channel.port1;
+      const incoming = new Map();
+      const head = '11'.repeat(20);
+      const next = '22'.repeat(20);
+      const stats = { reqChunks: 0, maxChunks: 0, commits: 0, repo: '', paths: [] };
+      window.__bioBridgeStats = stats;
+      const send = (id, ok, status, data) => {
+        const text = typeof data === 'string' ? data : JSON.stringify(data);
+        const total = Math.max(1, Math.ceil(text.length / 200000));
+        for (let i = 0; i < total; i++) {
+          native.postMessage(JSON.stringify({
+            type: 'res-chunk', id, index: i, total, ok, status,
+            data: text.slice(i * 200000, (i + 1) * 200000)
+          }));
+        }
+      };
+      native.onmessage = (event) => {
+        const msg = JSON.parse(event.data);
+        if (msg.type !== 'req-chunk') return;
+        stats.reqChunks++;
+        if (msg.total > stats.maxChunks) stats.maxChunks = msg.total;
+        let buf = incoming.get(msg.id);
+        if (!buf) { buf = { parts: new Array(msg.total), count: 0 }; incoming.set(msg.id, buf); }
+        buf.parts[msg.index] = msg.data;
+        buf.count++;
+        if (buf.count !== msg.total) return;
+        incoming.delete(msg.id);
+        const req = JSON.parse(buf.parts.join(''));
+        stats.paths.push(req.method + ' ' + req.path);
+        if (req.path === '/repos/owner/writing/commits/site') return send(msg.id, true, 200, { sha: stats.commits ? next : head });
+        if (req.path.includes('/git/trees/')) return send(msg.id, true, 200, { tree: [] });
+        if (req.path.includes('/contents/bio.settings.json') || req.path.includes('/contents/bio.plugins.json')) {
+          return send(msg.id, false, 404, { message: 'Not Found' });
+        }
+        if (req.path === '/graphql') {
+          const body = JSON.parse(req.payload);
+          const input = body.variables.input;
+          stats.repo = input.branch.repositoryNameWithOwner;
+          stats.commits++;
+          stats.files = input.fileChanges.additions.map(a => a.path);
+          return send(msg.id, true, 200, { data: { createCommitOnBranch: { commit: { oid: next, url: 'https://github.com/owner/writing/commit/' + next } } } });
+        }
+        if (req.path.includes('/runs?head_sha=')) {
+          return send(msg.id, true, 200, { workflow_runs: [{ id: 7, conclusion: 'success', html_url: 'https://github.com/owner/writing/actions/runs/7' }] });
+        }
+        if (req.path.endsWith('/runs/7/jobs')) {
+          return send(msg.id, true, 200, { jobs: [{ name: 'deploy', conclusion: 'success' }] });
+        }
+        send(msg.id, false, 404, { message: 'Unexpected ' + req.path });
+      };
+      native.start();
+      window.postMessage('bio-bridge', location.origin, [channel.port2]);
+      window.__bioBridgeNative = native;
+      native.postMessage(JSON.stringify({
+        type: 'info',
+        data: { connected: true, repo: 'owner/writing', branch: 'site', workflow: 'publish.yml', drafts: false, draftsRepo: '', login: false }
+      }));
+    }")))
+    (await (js-call page :waitForSelector "#notice:has-text('已连接发布仓库')"))
+    (await (js-call page :click "#library"))
+    (await (js-call page :click "#new"))
+    (await (js-call page :fill "#title" "Direct mobile post"))
+    (await (js-call page :fill "#body" (js-call "A quiet sentence on Android. " :repeat 9000)))
+    (await (js-call page :click "#publish"))
+    (await (js-call page :waitForSelector "#confirm[open]"))
+    (await (js-call page :click "#confirm button[value=yes]"))
+    (await (js-call page :waitForSelector "#receipt:has-text('已上线')"))
+    (let ((stats (await (js-call page :evaluate (lambda () (get (js* "window") :__bioBridgeStats))))))
+      (js-call assert :equal (get stats :commits) 1)
+      (js-call assert :equal (get stats :repo) "owner/writing")
+      (js-call assert :ok (> (get stats :maxChunks) 1)))
+    (js-call assert :equal
+      (await (js-call page :evaluate (lambda ()
+        (get (js-call (js-call (js* "Object") :keys (js* "localStorage")) :filter (lambda (k) (js-call k :includes "token"))) :length))))
+      0)
+    (await (js-call page :evaluate (lambda ()
+      (js-call (get (js* "window") :__bioBridgeNative) :postMessage
+        (js-call (js* "JSON") :stringify (js-object :type "info"
+          :data (js-object :connected false :repo "" :branch "site" :workflow "publish.yml" :drafts false :draftsRepo "" :login false)))))))
+    (await (js-call page :waitForSelector "#target:has-text('尚未连接仓库'), #target:has-text('公开只读')" (js-object :state "attached")))
+    (js-call assert :match (await (js-call page :inputValue "#title")) (js* "/Direct mobile post/")))
   (defasync verify ()
     (let* ((driver (await (funcall load (get (pathToFileURL (Path/resolve "tests/browser.mjs")) :href))))
            (browser (await (js-call driver :launchChromium))))
@@ -116,7 +200,9 @@
           (await (js-call (js-call (js-call page :frameLocator "#preview iframe") :getByText "离线正文") :waitFor))
           (js-call assert :equal (get state :downloads) 2)
           (js-call assert :deepEqual (get state :unexpected) (js-array)))
-        (print "Packaged APK drafts and Markdown work offline"))))
+        (await (check-bridge page))
+        (js-call assert :deepEqual (get state :unexpected) (js-array))
+        (print "Packaged APK drafts, Markdown and direct GitHub bridge work without a server"))))
   (js-call (js-call (verify) :finally
     (lambda () (when (get state :browser) (js-call (get state :browser) :close))))
     :catch (lambda (err) (js-call (js* "console") :error err) (put (js* "process") :exitCode 1))))

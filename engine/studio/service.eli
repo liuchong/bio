@@ -7,7 +7,7 @@
   (import "vite" build)
   (import "../support/text.eli" escape-html)
   (import "../support/host.eli" truthy? or-value)
-  (import "./github.eli" github tree open-article publish sync-draft status history settings pages deployments)
+  (import "./github.eli" github dispatch)
 
   (defconst env (js* "process.env"))
   (defconst repo (get env :BIO_REPOSITORY))
@@ -77,19 +77,11 @@
                                                :login remote :drafts (and (truthy? token) (truthy? drafts))))
               ((and remote (not token)) (funcall die "请先登录"))
               ((not (and token repo)) (funcall die "未连接仓库"))
-              ((= path "/api/tree")
-                (let ((snapshot (await (tree token repo branch))))
-                  (js-object :head (get snapshot :head) :paths (get snapshot :paths)
-                             :repo repo :branch branch :versions (get snapshot :versions))))
-              ((= path "/api/open") (await (open-article token repo input)))
-              ((= path "/api/pages") (await (pages token repo input)))
-              ((= path "/api/deployments") (await (deployments token repo branch (or (get env :BIO_WORKFLOW) "publish.yml"))))
-              ((= path "/api/settings") (await (settings token repo branch input)))
-              ((= path "/api/history") (await (history token repo branch (get input :path))))
-              ((= path "/api/publish") (await (publish token repo branch input)))
-              ((= path "/api/draft") (await (sync-draft token drafts input)))
-              ((= path "/api/status") (await (status token repo (or (get env :BIO_WORKFLOW) "publish.yml") (get input :oid))))
-              (t (funcall die "无效操作")))))
+              (t (await (dispatch token
+                   (js-object :repo repo :branch branch
+                              :workflow (or (get env :BIO_WORKFLOW) "publish.yml")
+                              :drafts drafts)
+                   (js-call path :slice 5) input))))))
       (reply res 200 result)))
 
   (defasync handle (req res)

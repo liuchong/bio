@@ -44,7 +44,9 @@
         (str (readFileSync "engine/site/styles/themes.css" "utf8") "\n" (readFileSync "engine/studio/studio.css" "utf8")))
       (writeFileSync (output "Blog.java")
         (str "package app.bio.writer; final class Blog { static final String URL = "
-             (js-call (js* "JSON") :stringify (get site :href)) "; }"))
+             (js-call (js* "JSON") :stringify (get site :href))
+             "; static final String REPO = " (js-call (js* "JSON") :stringify (or (get env :BIO_PUBLIC_REPOSITORY) ""))
+             "; static final String BRANCH = " (js-call (js* "JSON") :stringify (or (get env :BIO_BRANCH) "site")) "; }"))
       (command aapt (js-array "compile" "--dir" "android/res" "-o" (output "resources.zip")))
       (command aapt (js-array "link" "-I" jar "--manifest" "android/AndroidManifest.xml"
         "-A" (output "assets") "-o" (output "raw.apk") (output "resources.zip")))
