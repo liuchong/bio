@@ -99,7 +99,12 @@ test("the corpus renders what it rendered before", async () => {
 
       rendered += `${right}\n`
 
-      assert.equal(withoutHashes(right), left, file)
+      // The footer uses the build year. Keep checking its exact markup and value.
+      const expectedPage = left.replace(
+        "© <!-- -->2026<!-- -->",
+        `© <!-- -->${new Date().getFullYear()}<!-- -->`,
+      )
+      assert.equal(withoutHashes(right), expectedPage, file)
     }
 
     // The draft is not published, and the 404 alias is a copy rather than a
