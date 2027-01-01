@@ -1,0 +1,37 @@
+(module bio.builder.links
+  (import "node:fs" existsSync readFileSync readdirSync mkdirSync writeFileSync)
+  (import "node:path" :as Path)
+  (import "yaml" parse)
+  (import "../support/links.eli" routes link-index external?)
+  (import "../support/paths.eli" with-base-path)
+  (import "../support/text.eli" escape-html)
+
+  (defun redirect-page (target)
+    (let ((url (escape-html target)))
+      (str "<!doctype html><meta charset=\"utf-8\"><meta name=\"robots\" content=\"noindex\">"
+           "<meta name=\"referrer\" content=\"no-referrer\">"
+           "<meta http-equiv=\"refresh\" content=\"0;url=" url "\">"
+           "<title>跳转中</title><a href=\"" url "\">" url "</a>\n")))
+
+  ;; The completed output owns the namespace. Never let a short link take over
+  ;; an existing directory, including nested static files and plugin pages.
+  (defun write-links (workspace root sources site)
+    (let ((file (Path/join workspace "bio.links.json")))
+      (when (existsSync file)
+        (let* ((records (parse (readFileSync file "utf8") (js-object :schema "json")))
+               (taken (routes (readdirSync root)))
+               (links (link-index records taken))
+               (base (get site :basePath)))
+          (js-call links :forEach (lambda (target code)
+            (let ((dir (Path/join root code))
+                  (url (if (funcall external? target) target
+                         (let ((slug (js-call sources :get (Path/resolve workspace target))))
+                           (when slug (with-base-path slug base))))))
+              ;; Drafts keep their codes but have no public redirect.
+              (if url
+                (progn
+                  (mkdirSync dir)
+                  (writeFileSync (Path/join dir "index.html") (redirect-page url) (js-object :flag "wx")))
+                (unless (js-call sources :has (Path/resolve workspace target))
+                  (throw (new globalThis/Error (str "短链接目标文章不存在: " target))))))))))))
+  (export write-links))

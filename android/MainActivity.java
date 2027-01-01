@@ -40,6 +40,28 @@ public final class MainActivity extends Activity {
     private final Map<String, ChunkBuffer> incoming = new HashMap<>();
 
     private WebView editor, reader;
+    private String pendingShare;
+    private boolean editorReady;
+
+    private void receiveShare(Intent intent) {
+        if (!Intent.ACTION_SEND.equals(intent.getAction()) || !"text/plain".equals(intent.getType())) return;
+        CharSequence text = intent.getCharSequenceExtra(Intent.EXTRA_TEXT);
+        if (text == null || text.length() > 16384) return;
+        pendingShare = text.toString();
+        deliverShare();
+    }
+
+    private void deliverShare() {
+        if (!editorReady || pendingShare == null || !EDITOR.equals(editor.getUrl())) return;
+        show(false);
+        editor.postWebMessage(new WebMessage("short:" + pendingShare), Uri.parse(EDITOR));
+        pendingShare = null;
+    }
+
+    @Override protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        receiveShare(intent);
+    }
     private Button article, browse, connection;
     private LinearLayout nav, root;
     private WebMessagePort editorPalette, readerPalette, bridgePort;
@@ -149,6 +171,8 @@ public final class MainActivity extends Activity {
                 if (EDITOR.equals(url)) {
                     palette(view, EDITOR);
                     openBridge();
+                    editorReady = true;
+                    deliverShare();
                 }
             }
             @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
@@ -189,6 +213,7 @@ public final class MainActivity extends Activity {
             }
         });
         show(false);
+        if (state == null) receiveShare(getIntent());
         editor.loadUrl(EDITOR);
     }
 

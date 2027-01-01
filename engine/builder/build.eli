@@ -11,6 +11,7 @@
   (import "../support/config.eli" load-site-config)
   (import "../support/settings.eli" apply-settings)
   (import "../support/host.eli" truthy?)
+  (import "./links.eli" write-links)
   (import "./content.eli" load-site-data)
   (import "./plugins.eli" plugin-pages write-plugin-pages)
   (import "./pages.eli" client-tags read-manifest write-pages)
@@ -86,7 +87,8 @@
            (site (if (existsSync settings)
                      (apply-settings original (js-call (js* "JSON") :parse (readFileSync settings "utf8")))
                    original))
-           (data (await (load-site-data content-dir site)))
+           (sources (new globalThis/Map))
+           (data (await (load-site-data content-dir site sources)))
            (pages (await (plugin-pages workspace engine-root data))))
       (when (truthy? config)
         nil)
@@ -102,7 +104,8 @@
                    :publicDir public-dir)
                  site
                  data))
-               (write-plugin-pages output-dir pages)))
+               (write-plugin-pages output-dir pages)
+               (write-links workspace output-dir sources site)))
       (js-object
         :data data
         :outputDir output-dir

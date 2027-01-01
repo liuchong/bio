@@ -4,11 +4,16 @@
     <application android:theme="@android:style/Theme.Material.Light.NoActionBar" android:label="bio"
         android:icon="@drawable/mark" android:allowBackup="false" android:debuggable="true"
         android:networkSecurityConfig="@xml/network">
-        <activity android:name=".MainActivity" android:exported="true" android:enableOnBackInvokedCallback="true"
+        <activity android:name=".MainActivity" android:launchMode="singleTop" android:exported="true" android:enableOnBackInvokedCallback="true"
             android:windowSoftInputMode="adjustResize" android:configChanges="orientation|screenSize|keyboardHidden">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <intent-filter android:label="bio · 生成短链">
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
             </intent-filter>
         </activity>
     </application>

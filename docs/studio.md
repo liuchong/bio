@@ -128,6 +128,44 @@ slug. **重新查询** checks the same commit without creating another one.
 A receipt records the last verified deployment, not a live availability check.
 Older copies need one connection to compare with the repository.
 
+## Short links
+
+Open **短链** in the web editor or Android app. Paste a public HTTPS URL or
+choose an article. Keep the five-character suggestion, use **换一个**, or type
+your own code. **提交短链** commits to the connected branch. Wait for deployment
+before sharing the copied address. On Android you can also share plain text
+containing a single HTTPS URL into bio. The app waits for confirmation.
+
+For a browser shortcut, open the editor with `#short=` followed by the
+percent-encoded destination. For example, append `#short=https%3A%2F%2Fexample.org`.
+The fragment is removed from the address bar after opening the dialog.
+
+New posts have a suggested code in **文章设置**. Clear it to opt out. The
+post and its short link are committed together. Use **已有短链** to change
+the code or destination later. Renaming keeps the previous codes as aliases
+of the same destination. These names remain reserved.
+
+The workspace file `bio.links.json` is a dictionary. You can also edit it
+directly on GitHub. For example, given a post at `content/blog/hello/index.md`:
+
+```json
+{
+  "read": "content/blog/hello/index.md",
+  "docs": { "target": "https://docs.github.com/", "aliases": ["manual"] }
+}
+```
+
+Article targets follow their current slug. A draft reserves the code without
+publishing a redirect. Update its target in the same commit if you move the
+source file. External targets are public. Keep private URLs out of this file.
+
+Codes start with a lowercase ASCII letter or digit and accept lowercase
+letters, digits and hyphens up to 64 characters. Studio checks the current
+repository snapshot and commits against its exact head. The build checks
+the final output after plugins, including custom slugs and static directories.
+A collision fails the build before deployment. GitHub Pages serves a static
+HTML redirect with a fallback link. Unknown paths keep the normal 404 page.
+
 ## Manage the site
 
 **管理 → 本机皮肤** changes only the current device. The default follows the

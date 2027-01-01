@@ -4,7 +4,7 @@
     (js-call (js* "JSON") :stringify
       (js-array (get d :path) (or (get d :title) "") (or (get d :date) "")
         (or (get d :description) "") (js-call (or (get d :body) "") :replaceAll "\r\n" "\n")
-        (= (get (get d :meta) :draft) t))))
+        (= (get (get d :meta) :draft) t) (or (get d :shortCode) ""))))
   (defun dirty? (d)
     (or (not (get d :existing))
         (and (get d :baseline) (not (= (signature d) (get d :baseline))))

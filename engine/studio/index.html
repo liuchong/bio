@@ -12,7 +12,7 @@
 <header><b><img src="/icon.svg" alt="">bio</b>
 <button id="browse" hidden>浏览</button>
 <a id="visit" href="" target="_blank" rel="noopener noreferrer" hidden>在浏览器打开 ↗</a>
-<button id="siteSettings">管理</button><button id="library" aria-haspopup="dialog">文章</button>
+<button id="shortLinks">短链</button><button id="siteSettings">管理</button><button id="library" aria-haspopup="dialog">文章</button>
 <button id="finish" hidden>完成</button><button id="toggle">编辑</button>
 <button id="publish" class="primary" hidden>发布</button></header>
 <div id="progress">
@@ -20,11 +20,25 @@
 <div id="record" role="status"></div>
 <div id="actions"><button id="verify" hidden>核对原文</button><button id="compare" hidden>对比</button><button id="pending" class="primary" hidden>待发表</button></div>
 </div>
+<input id="postCode" hidden readonly aria-label="已发布短链">
 <section id="receipt" role="status" hidden><strong id="outcome"></strong>
 <a id="live" hidden target="_blank" rel="noopener noreferrer">查看线上文章 ↗</a>
 <a id="log" hidden target="_blank" rel="noopener noreferrer">查看记录 ↗</a>
 <button id="retry" hidden>重新查询</button></section>
 </div>
+<dialog id="linksDialog" aria-label="短链接">
+<h2>短链接</h2>
+<label>目标网址或文章路径<input id="linkTarget" type="text" inputmode="url" autocomplete="off" placeholder="https://" list="linkPosts"></label>
+<datalist id="linkPosts"></datalist>
+<label>短码<input id="linkCode" maxlength="64" autocapitalize="none" autocomplete="off"></label>
+<div class="line"><button id="rollLink">换一个</button><button id="submitLink" class="primary">提交短链</button></div>
+<p id="linkStatus" role="status"></p>
+<div class="line"><input id="linkResult" readonly aria-label="短链接地址"><button id="copyLink">复制</button></div>
+<hr>
+<label>已有短链<select id="linkList"><option value="">新建短链</option></select></label>
+<p id="linkHistory"></p>
+<form method="dialog"><button>关闭</button></form>
+</dialog>
 <dialog id="drawer" aria-label="文章列表"></dialog>
 <dialog id="changes">
 <h2>对比修改</h2>
@@ -53,6 +67,8 @@
 <small id="count">0 字</small><button id="settings">文章设置</button></div>
 <input id="title" placeholder="写下标题" aria-label="标题" maxlength="180">
 <section id="fields" hidden>
+<div id="newCode"><label>文章短码（留空关闭）<input id="shortCode" autocomplete="off" autocapitalize="none" maxlength="64"></label>
+<button id="rollCode">换一个</button></div>
 <label>仓库路径<input id="path" autocomplete="off" placeholder="content/blog/hello/index.md"></label>
 <label>日期<input type="date" id="date"></label>
 <label>摘要<input id="description" placeholder="用一句话介绍文章"></label>

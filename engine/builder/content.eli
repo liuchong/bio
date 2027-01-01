@@ -144,12 +144,13 @@
     (- (js-call (make-date (get left :dateISO)) :getTime)
        (js-call (make-date (get right :dateISO)) :getTime)))
 
-  (defasync collect-posts (content-dir toc-config)
+  (defasync collect-posts (content-dir toc-config sources)
     (let ((files (walk-markdown-files content-dir))
           (collected (js-array))
           (index 0))
       (while (< index (get files :length))
         (let ((post (await (build-post content-dir (js-nth index files) toc-config))))
+          (when sources (js-call sources :set (js-nth index files) (when post (get post :slug))))
           (when (not (nil? post))
             (js-call collected :push post)))
         (setq index (1+ index)))
@@ -188,10 +189,10 @@
         (setq index (1+ index)))
       by-slug))
 
-  (defasync load-site-data (content-dir site)
+  (defasync load-site-data (content-dir site sources)
     (let* ((toc-config (if (truthy? site) (get site :toc) nil))
            (ascending (link-neighbours
-                        (js-call (await (collect-posts content-dir toc-config)) :sort compare-dates)))
+                        (js-call (await (collect-posts content-dir toc-config sources)) :sort compare-dates)))
            (descending (js-call (js-call ascending :slice) :reverse)))
       (js-object
         :site site
